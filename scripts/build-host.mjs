@@ -20,10 +20,12 @@ const build = (target) => {
 
 mkdirSync('desktop/src-tauri/binaries', { recursive: true });
 if (triple === 'universal-apple-darwin') {
-  // A universal app needs a universal relay.
+  // A universal app needs a universal relay, and each half of it, which Tauri compiles on its
+  // own, needs the relay for that half (see build.rs).
   const parts = ['aarch64-apple-darwin', 'x86_64-apple-darwin'];
   parts.forEach(build);
   const inputs = parts.map((part) => `target/${part}/${profile}/wm-pass-host`);
+  parts.forEach((part, i) => copyFileSync(inputs[i], `desktop/src-tauri/binaries/wm-pass-host-${part}`));
   execFileSync('lipo', ['-create', '-output', `desktop/src-tauri/binaries/wm-pass-host-${triple}`, ...inputs], { stdio: 'inherit' });
 } else {
   build(triple);

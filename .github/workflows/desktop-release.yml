@@ -3,6 +3,8 @@ name: Desktop release
 on:
   push:
     tags: ['desktop-v*']
+  # By hand it only builds: no release, nothing uploaded.
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -47,13 +49,14 @@ jobs:
           WMPASS_BOX_CLIENT_SECRET: ${{ secrets.WMPASS_BOX_CLIENT_SECRET }}
         with:
           projectPath: desktop/src-tauri
-          tagName: ${{ github.ref_name }}
+          tagName: ${{ github.event_name == 'push' && github.ref_name || '' }}
           releaseName: WM Pass ${{ github.ref_name }}
           releaseDraft: true
           includeUpdaterJson: true
           args: ${{ matrix.args }}
 
   sums:
+    if: github.event_name == 'push'
     needs: build
     runs-on: ubuntu-latest
     steps:
