@@ -8,8 +8,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.GraphicsMode
 
+/**
+ * Draws nothing, but takes the graphics mode of the other Robolectric tests so they all share one
+ * sandbox: the vault's native library loads once per test process.
+ */
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class AutofillParseTest {
     // AssistStructure has no public way to build one, so the test fills its fields directly.
     private fun <T> blank(type: Class<T>): T {
