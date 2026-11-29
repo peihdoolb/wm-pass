@@ -171,8 +171,7 @@ downloads for every app.
 - **macOS:** `brew install --cask wm-pass`, or the `.dmg`.
 - **Arch Linux:** `yay -S wm-pass-bin`. Other distributions get `.deb`, `.rpm` and `.AppImage`.
 - **Windows:** the installer from the releases page.
-- **Firefox:** `wm-pass-firefox.xpi`, signed by Mozilla, in releases that have it (0.1.0 does not).
-  Drag it onto a Firefox window.
+- **Firefox:** `wm-pass-firefox.xpi`, signed by Mozilla. Drag it onto a Firefox window.
 - **Chrome:** the release zip, until the store listing is up.
 - **Terminal:** a single `wmpass` file for macOS, Linux or Windows. Put it on your `PATH`.
 - **Web:** nothing to install. Open [wmpass.pages.dev/vault](https://wmpass.pages.dev/vault/).
