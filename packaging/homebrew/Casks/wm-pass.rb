@@ -2,7 +2,7 @@ cask "wm-pass" do
   version "0.1.0"
   sha256 "0000000000000000000000000000000000000000000000000000000000000000"
 
-  url "https://github.com/wasi-master/wm-pass/releases/download/desktop-v#{version}/WM.Pass_#{version}_universal.dmg"
+  url "https://github.com/wasi-master/wm-pass/releases/download/v#{version}/WM.Pass_#{version}_universal.dmg"
   name "WM Pass"
   desc "Password manager that keeps its vault on your own devices"
   homepage "https://github.com/wasi-master/wm-pass"
@@ -10,7 +10,6 @@ cask "wm-pass" do
   livecheck do
     url :url
     strategy :github_latest
-    regex(/^desktop[._-]v?(\d+(?:\.\d+)+)$/i)
   end
 
   depends_on macos: ">= :big_sur"

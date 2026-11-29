@@ -42,7 +42,7 @@ for arch, deb in ARCHES:
     if not file.exists():
         continue
     arches.append(arch)
-    lines.append(f"source_{arch}=('{REPO}/releases/download/desktop-v{v}/{name}')")
+    lines.append(f"source_{arch}=('{REPO}/releases/download/v{v}/{name}')")
     lines.append(f"sha256sums_{arch}=('{hashlib.sha256(file.read_bytes()).hexdigest()}')")
 lines.insert(4, "arch=(" + " ".join(f"'{a}'" for a in arches) + ")")
 lines += ["", "package() {", '  bsdtar -xf data.tar.* -C "$pkgdir"', "}", ""]

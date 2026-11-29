@@ -17,7 +17,7 @@ With no file named, it opens the WM Pass desktop app's vault when the app is on 
 
 ## Getting it
 
-Downloads for macOS, Linux and Windows are on the [releases page](https://github.com/wasi-master/wm-pass/releases), under tags that start with `cli-v`. Each holds a single file to put somewhere on your `PATH`. To build it yourself from a checkout of the repository:
+Downloads for macOS, Linux and Windows are in each release on the [releases page](https://github.com/wasi-master/wm-pass/releases), with names that start with `wmpass-`. Each holds a single file to put somewhere on your `PATH`. To build it yourself from a checkout of the repository:
 
 ```bash
 cargo install --path crates/wmpass-cli

@@ -7,11 +7,11 @@ sidebar:
 
 ## Android
 
-Download the APK from [GitHub releases](https://github.com/wasi-master/wm-pass/releases). F-Droid and Play listings will follow.
+Download the APK whose name ends in `android.apk` from the newest release on [GitHub releases](https://github.com/wasi-master/wm-pass/releases). The one ending in `wear.apk` is for the watch. F-Droid and Play listings will follow.
 
 ## Desktop
 
-Downloads for macOS, Windows and Linux are on the same page. On a Mac with Homebrew, and on Arch through the AUR:
+Downloads for macOS, Windows and Linux are in the same release. On a Mac with Homebrew, and on Arch through the AUR:
 
 ```bash
 brew install --cask wm-pass
@@ -29,7 +29,7 @@ On macOS, open the app with right-click, then Open. On Windows, choose More info
 
 ## Terminal
 
-`wmpass`, the terminal app and command line, has its own downloads for macOS, Linux and Windows on the releases page, under tags that start with `cli-v`, with a `SHA256SUMS` file beside them. See [Terminal](/apps/terminal/).
+`wmpass`, the terminal app and command line, has its own downloads for macOS, Linux and Windows in the same release. Their names start with `wmpass-`. See [Terminal](/apps/terminal/).
 
 ## Browser
 

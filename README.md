@@ -164,14 +164,15 @@ Copied passwords are marked to stay out of clipboard history and cleared after 6
 
 ## Install
 
-Releases are on the [GitHub releases page](https://github.com/wasi-master/wm-pass/releases), one
-tag family per app: `android-v`, `desktop-v`, `extension-v` and `cli-v`.
+Each release on the [GitHub releases page](https://github.com/wasi-master/wm-pass/releases) has the
+downloads for every app.
 
-- **Android:** the APK from GitHub releases. F-Droid and Play listings will follow.
+- **Android:** the APK whose name ends in `android.apk`; `wear.apk` is for the watch. F-Droid and Play listings will follow.
 - **macOS:** `brew install --cask wm-pass`, or the `.dmg`.
 - **Arch Linux:** `yay -S wm-pass-bin`. Other distributions get `.deb`, `.rpm` and `.AppImage`.
 - **Windows:** the installer from the releases page.
-- **Firefox:** `wm-pass-firefox.xpi`, signed by Mozilla. Drag it onto a Firefox window.
+- **Firefox:** `wm-pass-firefox.xpi`, signed by Mozilla, in releases that have it (0.1.0 does not).
+  Drag it onto a Firefox window.
 - **Chrome:** the release zip, until the store listing is up.
 - **Terminal:** a single `wmpass` file for macOS, Linux or Windows. Put it on your `PATH`.
 - **Web:** nothing to install. Open [wmpass.pages.dev/vault](https://wmpass.pages.dev/vault/).
@@ -285,10 +286,10 @@ its headers from `docs/public/_headers`.
 
 <br>
 
-The `Extension release` workflow runs from an `extension-v*` tag that matches the manifest's
-version, and has Mozilla sign the Firefox build as an unlisted add-on when the `AMO_JWT_ISSUER`
-and `AMO_JWT_SECRET` secrets hold an addons.mozilla.org API key; without them the release has only
-the unsigned zip. The `Site release` workflow publishes the docs site and web vault from a
+The `Release` workflow runs from a `v*` tag that matches every app's version, and puts all the apps
+in one draft release. It has Mozilla sign the Firefox build as an unlisted add-on when the
+`AMO_JWT_ISSUER` and `AMO_JWT_SECRET` secrets hold an addons.mozilla.org API key; without them the
+release has only the unsigned zip. [`packaging/release.md`](packaging/release.md) has the steps. The `Site release` workflow publishes the docs site and web vault from a
 `site-v*` tag, with the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets. Recipes for
 each channel are in [`packaging/`](packaging/).
 
@@ -305,7 +306,7 @@ Google's client secrets, which those services require even from apps on a device
 
 | Service | Android (`local.properties` or `-P`) | Desktop and extension (environment, at build time) | Redirect to register |
 |---|---|---|---|
-| Google Drive | `wmpass.driveClientId` (an iOS-type client) | `WMPASS_DRIVE_DESKTOP_CLIENT_ID`, `WMPASS_DRIVE_DESKTOP_SECRET`; extension and web vault `WMPASS_DRIVE_WEB_CLIENT_ID`, `WMPASS_DRIVE_WEB_SECRET`, each from a Web application client of its own (the site workflow reads the web vault's from `WMPASS_SITE_DRIVE_CLIENT_ID` and `WMPASS_SITE_DRIVE_SECRET`, and the extension workflow reads the extension's from `WMPASS_EXTENSION_DRIVE_CLIENT_ID` and `WMPASS_EXTENSION_DRIVE_SECRET`). The extension's client lives in a Google Cloud project of its own, because Google verifies a sign-in screen's branding only when it owns every domain on it, and nobody can own `chromiumapp.org` or Mozilla's `extensions.allizom.org` | Android: the reversed client id; desktop: `http://127.0.0.1:53683/oauth`; extension: `https://<extension id>.chromiumapp.org/oauth` in Chrome and `https://8e32a3708f838c329854e352624417ca6864c904.extensions.allizom.org/oauth` in Firefox (the SHA-1 of the add-on id `wmpass@wasimaster.com`); web vault: `https://wmpass.pages.dev/vault/oauth.html` |
+| Google Drive | `wmpass.driveClientId` (an iOS-type client) | `WMPASS_DRIVE_DESKTOP_CLIENT_ID`, `WMPASS_DRIVE_DESKTOP_SECRET`; extension and web vault `WMPASS_DRIVE_WEB_CLIENT_ID`, `WMPASS_DRIVE_WEB_SECRET`, each from a Web application client of its own (the site workflow reads the web vault's from `WMPASS_SITE_DRIVE_CLIENT_ID` and `WMPASS_SITE_DRIVE_SECRET`, and the release workflow reads the extension's from `WMPASS_EXTENSION_DRIVE_CLIENT_ID` and `WMPASS_EXTENSION_DRIVE_SECRET`). The extension's client lives in a Google Cloud project of its own, because Google verifies a sign-in screen's branding only when it owns every domain on it, and nobody can own `chromiumapp.org` or Mozilla's `extensions.allizom.org` | Android: the reversed client id; desktop: `http://127.0.0.1:53683/oauth`; extension: `https://<extension id>.chromiumapp.org/oauth` in Chrome and `https://8e32a3708f838c329854e352624417ca6864c904.extensions.allizom.org/oauth` in Firefox (the SHA-1 of the add-on id `wmpass@wasimaster.com`); web vault: `https://wmpass.pages.dev/vault/oauth.html` |
 | Dropbox | `wmpass.dropboxAppKey` | `WMPASS_DROPBOX_APP_KEY` | `wmpass://oauth`, `http://127.0.0.1:53683/oauth`, the extension's two, the web vault's |
 | OneDrive | `wmpass.oneDriveClientId` | `WMPASS_ONEDRIVE_CLIENT_ID` | `wmpass://oauth` and `http://127.0.0.1:53683/oauth` as "Mobile and desktop" redirects; the extension's two and the web vault's as "Single-page application" |
 | Box | `wmpass.boxClientId`, `wmpass.boxClientSecret` | `WMPASS_BOX_CLIENT_ID`, `WMPASS_BOX_CLIENT_SECRET` | `https://wmpass.pages.dev/oauth/`, `http://127.0.0.1:53683/oauth`, the extension's two, the web vault's; and `https://wmpass.pages.dev` as an allowed origin |

@@ -7,9 +7,9 @@ The extension runs the same core as the other apps, as WebAssembly. It can hold 
 
 ## Installing in Firefox
 
-It needs Firefox 140 or later. Download `wm-pass-firefox.xpi` from the newest release tagged `extension-v` on the [releases page](https://github.com/wasi-master/wm-pass/releases) and open it in Firefox, by dragging it onto a window or through File, Open File. Mozilla has signed that file, so Firefox keeps it installed. Ctrl+Shift+L (Cmd+Shift+L on a Mac) opens the popup, and Firefox's Manage Extension Shortcuts page changes it.
+It needs Firefox 140 or later. Download `wm-pass-firefox.xpi` from the newest release that has it on the [releases page](https://github.com/wasi-master/wm-pass/releases) and open it in Firefox, by dragging it onto a window or through File, Open File. Mozilla has signed that file, so Firefox keeps it installed. Ctrl+Shift+L (Cmd+Shift+L on a Mac) opens the popup, and Firefox's Manage Extension Shortcuts page changes it.
 
-The `wm-pass-firefox.zip` beside it is the same build unsigned. Firefox loads it only for one session, from `about:debugging`, This Firefox, Load Temporary Add-on.
+Release 0.1.0 has no `.xpi`. The `wm-pass-firefox.zip` in every release is the same build unsigned. Firefox loads it only for one session, from `about:debugging`, This Firefox, Load Temporary Add-on.
 
 ## Filling
 

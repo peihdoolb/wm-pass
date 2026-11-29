@@ -1,0 +1,312 @@
+name: Release
+
+# One draft release with every app. See packaging/release.md.
+on:
+  push:
+    tags: ['v*']
+  # By hand it builds and checks everything: Mozilla signs nothing and no release is made.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      # An unsigned APK does not install and an unsigned update is refused, so stop before the
+      # long builds rather than after them.
+      - name: Check the signing secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 != '' }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD != '' }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS != '' }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD != '' }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+        run: |
+          missing=0
+          for name in KEYSTORE_BASE64 RELEASE_STORE_PASSWORD RELEASE_KEY_ALIAS RELEASE_KEY_PASSWORD TAURI_SIGNING_PRIVATE_KEY; do
+            if [ "${!name}" != true ]; then
+              echo "::error::The $name secret is not set. Releases must be signed."
+              missing=1
+            fi
+          done
+          exit $missing
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - id: version
+        env:
+          TAG: ${{ github.event_name == 'push' && github.ref_name || '' }}
+        run: |
+          version=$(node scripts/release.mjs version "$TAG")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  terminal:
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: aarch64-apple-darwin
+          - os: macos-latest
+            target: x86_64-apple-darwin
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+          - os: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-gnu
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with: { key: '${{ matrix.target }}' }
+      - run: rustup target add ${{ matrix.target }}
+      - run: cargo build --release --locked -p wmpass-cli --target ${{ matrix.target }}
+      - name: Pack
+        shell: bash
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          name="wmpass-$VERSION-$TARGET"
+          mkdir "$name" out
+          cp LICENSE "$name/"
+          if [[ "$TARGET" == *windows* ]]; then
+            cp "target/$TARGET/release/wmpass.exe" "$name/"
+            7z a "out/$name.zip" "$name" > /dev/null
+          else
+            cp "target/$TARGET/release/wmpass" "$name/"
+            tar czf "out/$name.tar.gz" "$name"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-terminal-${{ matrix.target }}
+          path: out/*
+          if-no-files-found: error
+          retention-days: 7
+
+  desktop:
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # macOS 26 with Xcode 26: the bundler's actool compiles icons/WMPass.icon (Liquid
+          # Glass) into Assets.car. Xcode 26's actool crashes on a macOS 15 host.
+          - os: macos-26
+            args: --target universal-apple-darwin
+            bundle: target/universal-apple-darwin/release/bundle
+          - os: windows-latest
+            args: ''
+            bundle: target/release/bundle
+          - os: ubuntu-22.04
+            args: ''
+            bundle: target/release/bundle
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+      - if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - if: runner.os == 'macOS'
+        run: echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer" >> "$GITHUB_ENV"
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libudev-dev libpcsclite-dev libxdo-dev
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      # Without a tag name it only builds. The release job uploads, once every app is built.
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          WMPASS_DRIVE_DESKTOP_CLIENT_ID: ${{ vars.WMPASS_DRIVE_DESKTOP_CLIENT_ID }}
+          WMPASS_DRIVE_DESKTOP_SECRET: ${{ secrets.WMPASS_DRIVE_DESKTOP_SECRET }}
+          WMPASS_DROPBOX_APP_KEY: ${{ vars.WMPASS_DROPBOX_APP_KEY }}
+          WMPASS_ONEDRIVE_CLIENT_ID: ${{ vars.WMPASS_ONEDRIVE_CLIENT_ID }}
+          WMPASS_BOX_CLIENT_ID: ${{ vars.WMPASS_BOX_CLIENT_ID }}
+          WMPASS_BOX_CLIENT_SECRET: ${{ secrets.WMPASS_BOX_CLIENT_SECRET }}
+        with:
+          projectPath: desktop/src-tauri
+          args: ${{ matrix.args }}
+      # GitHub turns spaces in a file's name into dots, and latest.json and the Homebrew and AUR
+      # packages name the files that way.
+      - name: Collect
+        shell: bash
+        env:
+          BUNDLE: ${{ matrix.bundle }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          mkdir out
+          shopt -s nullglob
+          for file in "$BUNDLE"/{dmg,appimage,deb,rpm,msi,nsis}/"WM Pass"[_-]"$VERSION"*.{dmg,AppImage,deb,rpm,msi,exe}{,.sig}; do
+            name=$(basename "$file")
+            cp "$file" "out/${name// /.}"
+          done
+          for end in '' .sig; do
+            mac="$BUNDLE/macos/WM Pass.app.tar.gz$end"
+            if [ -f "$mac" ]; then cp "$mac" "out/WM.Pass_universal.app.tar.gz$end"; fi
+          done
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-desktop-${{ matrix.os }}
+          path: out/*
+          if-no-files-found: error
+          retention-days: 7
+
+  android:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: true }
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: rustup target add aarch64-linux-android x86_64-linux-android armv7-linux-androideabi
+      - run: cargo install cargo-ndk --locked
+      - name: Restore the keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+      - run: ./gradlew :app:assembleRelease :wear:assembleRelease
+        working-directory: android
+        env:
+          WMPASS_RELEASE_STORE_FILE: ${{ runner.temp }}/release.keystore
+          WMPASS_RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          WMPASS_RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          WMPASS_RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          WMPASS_DRIVE_CLIENT_ID: ${{ vars.WMPASS_DRIVE_CLIENT_ID }}
+          WMPASS_DROPBOX_APP_KEY: ${{ vars.WMPASS_DROPBOX_APP_KEY }}
+          WMPASS_ONEDRIVE_CLIENT_ID: ${{ vars.WMPASS_ONEDRIVE_CLIENT_ID }}
+          WMPASS_BOX_CLIENT_ID: ${{ vars.WMPASS_BOX_CLIENT_ID }}
+          WMPASS_BOX_CLIENT_SECRET: ${{ secrets.WMPASS_BOX_CLIENT_SECRET }}
+      - name: Wipe the keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.keystore"
+      - name: Collect
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          mkdir out
+          cp android/app/build/outputs/apk/release/app-release.apk "out/wm-pass-$VERSION-android.apk"
+          cp android/wear/build/outputs/apk/release/wear-release.apk "out/wm-pass-$VERSION-wear.apk"
+      # The watch and the phone find each other by certificate, so both APKs need the same one.
+      - name: Check the signatures
+        run: |
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          for apk in out/*.apk; do
+            echo "$apk"
+            "$apksigner" verify --print-certs "$apk" > certs.txt
+            grep -oE 'certificate SHA-256 digest: [0-9a-f]{64}' certs.txt | sort -u | tee -a all-certs.txt
+          done
+          if [ "$(sort -u all-certs.txt | wc -l)" -ne 1 ]; then
+            echo "::error::The APKs are not all signed with one certificate."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-android
+          path: out/*
+          if-no-files-found: error
+          retention-days: 7
+
+  extension:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: rustup target add wasm32-unknown-unknown
+      - run: cargo install wasm-bindgen-cli --version 0.2.130 --locked
+      - run: npm ci
+      # The extension's own Google client, not the web vault's: each has its own redirects.
+      - run: npm run extension:build
+        env:
+          WMPASS_DRIVE_WEB_CLIENT_ID: ${{ vars.WMPASS_EXTENSION_DRIVE_CLIENT_ID }}
+          WMPASS_DRIVE_WEB_SECRET: ${{ secrets.WMPASS_EXTENSION_DRIVE_SECRET }}
+          WMPASS_DROPBOX_APP_KEY: ${{ vars.WMPASS_DROPBOX_APP_KEY }}
+          WMPASS_ONEDRIVE_CLIENT_ID: ${{ vars.WMPASS_ONEDRIVE_CLIENT_ID }}
+          WMPASS_BOX_CLIENT_ID: ${{ vars.WMPASS_BOX_CLIENT_ID }}
+          WMPASS_BOX_CLIENT_SECRET: ${{ secrets.WMPASS_BOX_CLIENT_SECRET }}
+      - run: npm run extension:lint
+      - run: |
+          mkdir out
+          (cd extension/dist/chrome && zip -qr ../../../out/wm-pass-chrome.zip .)
+          (cd extension/dist/firefox && zip -qr ../../../out/wm-pass-firefox.zip .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-extension
+          path: out/*
+          if-no-files-found: error
+          retention-days: 7
+
+  # Mozilla signs each version once, so this waits until every app is built. It is a job of its
+  # own so that running a failed release job again does not sign again.
+  #
+  # Release Firefox installs only add-ons Mozilla has signed. An unlisted signing comes back in
+  # minutes, without a store listing, and the .xpi it returns installs from the release page.
+  # Without the AMO_JWT_ISSUER and AMO_JWT_SECRET secrets the release carries only the zip.
+  firefox:
+    needs: [terminal, desktop, android, extension]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-extension
+          path: built
+      - name: Sign for Firefox
+        if: github.event_name == 'push'
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          if [ -z "$WEB_EXT_API_KEY" ] || [ -z "$WEB_EXT_API_SECRET" ]; then
+            echo "::warning::AMO_JWT_ISSUER or AMO_JWT_SECRET is not set, so the Firefox build is not signed."
+            exit 0
+          fi
+          unzip -q built/wm-pass-firefox.zip -d firefox
+          npx --yes web-ext@10.8.0 sign --source-dir firefox --artifacts-dir web-ext-artifacts --channel unlisted
+          mkdir out
+          cp web-ext-artifacts/*.xpi out/wm-pass-firefox.xpi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-firefox
+          path: out/*
+          if-no-files-found: ignore
+          retention-days: 7
+
+  release:
+    needs: [check, firefox]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: assets
+          merge-multiple: true
+      - run: node scripts/release.mjs pack assets
+      - run: cat assets/SHA256SUMS
+      - if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: gh release create "$TAG" assets/* --verify-tag --draft --title "WM Pass $VERSION" --notes ""
