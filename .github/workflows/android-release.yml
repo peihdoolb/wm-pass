@@ -11,6 +11,22 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      # An unsigned APK does not install, so stop before the long build rather than after it.
+      - name: Check the signing secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 != '' }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD != '' }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS != '' }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD != '' }}
+        run: |
+          missing=0
+          for name in KEYSTORE_BASE64 RELEASE_STORE_PASSWORD RELEASE_KEY_ALIAS RELEASE_KEY_PASSWORD; do
+            if [ "${!name}" != true ]; then
+              echo "::error::The $name secret is not set. Release builds must be signed."
+              missing=1
+            fi
+          done
+          exit $missing
       - uses: actions/checkout@v4
         with: { submodules: true }
       - uses: Swatinem/rust-cache@v2
@@ -18,8 +34,35 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - run: rustup target add aarch64-linux-android x86_64-linux-android armv7-linux-androideabi
       - run: cargo install cargo-ndk --locked
+      - name: Restore the keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
       - run: ./gradlew :app:assembleRelease :wear:assembleRelease
         working-directory: android
+        env:
+          WMPASS_RELEASE_STORE_FILE: ${{ runner.temp }}/release.keystore
+          WMPASS_RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          WMPASS_RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          WMPASS_RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+      - name: Wipe the keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.keystore"
+      # The watch and the phone find each other by certificate, so both APKs need the same one.
+      - name: Check the signatures
+        run: |
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          for apk in android/app/build/outputs/apk/release/*.apk android/wear/build/outputs/apk/release/*.apk; do
+            echo "$apk"
+            "$apksigner" verify --print-certs "$apk" > certs.txt
+            grep -oE 'certificate SHA-256 digest: [0-9a-f]{64}' certs.txt | sort -u | tee -a all-certs.txt
+          done
+          if [ "$(sort -u all-certs.txt | wc -l)" -ne 1 ]; then
+            echo "::error::The APKs are not all signed with one certificate."
+            exit 1
+          fi
       - env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}

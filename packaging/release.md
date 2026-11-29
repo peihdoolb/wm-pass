@@ -39,3 +39,13 @@ stand-in from `build.rs` is there.
 A tag named `cli-v<version>` runs `.github/workflows/cli-release.yml`, which builds `wmpass` for macOS
 (Apple silicon and Intel), Windows and Linux (x86_64 and arm64) and attaches one archive per platform to
 a draft release, with `SHA256SUMS` over them. The binary carries no signature, like the desktop builds.
+
+## The Android apps
+
+A tag named `android-v<version>` runs `.github/workflows/android-release.yml`, which builds the phone
+and watch APKs and attaches them to a draft release. Both are signed with the key WM Keyboard uses. The
+watch finds the phone app by its certificate, so the workflow stops if the two APKs differ.
+
+It needs four GitHub secrets, named as in WM Keyboard's repository: `KEYSTORE_BASE64`,
+`RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD`. Without all four it stops
+before building. An update installs over an earlier version only if the same key signed both.

@@ -1,7 +1,20 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
+
+// The phone app's key, read from the same places (see app/build.gradle.kts). Without it the release
+// build comes out unsigned.
+val localProperties = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+
+fun appKey(name: String, env: String): String =
+    providers.gradleProperty(name).orNull ?: localProperties.getProperty(name) ?: providers.environmentVariable(env).orNull ?: ""
+
+val releaseStoreFile = appKey("wmpass.release.storeFile", "WMPASS_RELEASE_STORE_FILE")
 
 // Same application id as the phone app: the Wearable API joins the two by id and certificate.
 android {
@@ -23,8 +36,19 @@ android {
     buildFeatures {
         compose = true
     }
+    signingConfigs {
+        create("release") {
+            if (releaseStoreFile.isNotEmpty()) {
+                storeFile = rootProject.file(releaseStoreFile)
+                storePassword = appKey("wmpass.release.storePassword", "WMPASS_RELEASE_STORE_PASSWORD")
+                keyAlias = appKey("wmpass.release.keyAlias", "WMPASS_RELEASE_KEY_ALIAS")
+                keyPassword = appKey("wmpass.release.keyPassword", "WMPASS_RELEASE_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")?.takeIf { it.storeFile?.exists() == true }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
