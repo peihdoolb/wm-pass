@@ -300,13 +300,14 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           pattern: release-*
-          path: assets
+          # Not assets/, which the repository has.
+          path: release-files
           merge-multiple: true
-      - run: node scripts/release.mjs pack assets
-      - run: cat assets/SHA256SUMS
+      - run: node scripts/release.mjs pack release-files
+      - run: cat release-files/SHA256SUMS
       - if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
           VERSION: ${{ needs.check.outputs.version }}
-        run: gh release create "$TAG" assets/* --verify-tag --draft --title "WM Pass $VERSION" --notes ""
+        run: gh release create "$TAG" release-files/* --verify-tag --draft --title "WM Pass $VERSION" --notes ""
