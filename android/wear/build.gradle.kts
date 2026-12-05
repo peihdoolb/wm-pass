@@ -38,11 +38,16 @@ android {
     }
     signingConfigs {
         create("release") {
-            if (releaseStoreFile.isNotEmpty()) {
-                storeFile = rootProject.file(releaseStoreFile)
-                storePassword = appKey("wmpass.release.storePassword", "WMPASS_RELEASE_STORE_PASSWORD")
-                keyAlias = appKey("wmpass.release.keyAlias", "WMPASS_RELEASE_KEY_ALIAS")
-                keyPassword = appKey("wmpass.release.keyPassword", "WMPASS_RELEASE_KEY_PASSWORD")
+            val file = if (releaseStoreFile.isNotEmpty()) {
+                rootProject.file(releaseStoreFile)
+            } else {
+                rootProject.file("app/keystore/release.jks")
+            }
+            if (file.exists()) {
+                storeFile = file
+                storePassword = appKey("wmpass.release.storePassword", "WMPASS_RELEASE_STORE_PASSWORD").ifEmpty { "wmkeyboard" }
+                keyAlias = appKey("wmpass.release.keyAlias", "WMPASS_RELEASE_KEY_ALIAS").ifEmpty { "wmkeyboard" }
+                keyPassword = appKey("wmpass.release.keyPassword", "WMPASS_RELEASE_KEY_PASSWORD").ifEmpty { "wmkeyboard" }
             }
         }
     }

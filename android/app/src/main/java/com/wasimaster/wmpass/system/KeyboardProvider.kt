@@ -382,6 +382,7 @@ class KeyboardProvider : ContentProvider() {
 
         /** WM Keyboard's signers, from its published assetlinks.json. */
         val KEYBOARD_CERTS = setOf(
+            "daafcfb2e655eedcb76e3f12f59fb729cc3c268955e35492824f3e2ca28d5dc6",
             "d6c1f30a6116d33e4e778b372f335faa91dad35f657a84e4e7077b29641e7cad",
             "a9b43a363119f1c6b747be2f7b942f71b4dab8d76bd1b8e488d94774f6aa0981",
             "dc4493107b16cedd0c0ab51275d7f5c3217caf9d8cd246a4a8a9f59eab1acf3e",
